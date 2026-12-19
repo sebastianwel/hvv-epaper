@@ -16,9 +16,11 @@
         background-color: #f5f5f5;
         color: #364f6b;
       }
-      canvas.epaper-preview {
+      canvas.epaper-preview,
+      canvas.draw-pad {
         image-rendering: pixelated;
         image-rendering: crisp-edges;
+        touch-action: none;
       }
     </style>
   </head>
@@ -40,7 +42,7 @@
         ></div>
       </header>
 
-      <!-- Mode Selector -->
+      <!-- Mode Selector (ohne Mood, dafür Draw) -->
       <section
         class="bg-[#364F6B]/5 p-1.5 rounded-2xl grid grid-cols-4 gap-1 shadow-inner"
       >
@@ -52,11 +54,11 @@
           HVV
         </button>
         <button
-          onclick="setMode('mood')"
-          id="btn-mood"
+          onclick="setMode('draw')"
+          id="btn-draw"
           class="py-2.5 rounded-xl text-xs font-semibold transition-all text-[#364F6B]/70 hover:text-[#364F6B]"
         >
-          Mood
+          Draw
         </button>
         <button
           onclick="setMode('todo')"
@@ -191,37 +193,90 @@
         </button>
       </section>
 
-      <!-- MOOD -->
+      <!-- DRAW (ersetzt MOOD) -->
       <section
-        id="section-mood"
+        id="section-draw"
         class="bg-white rounded-3xl p-5 shadow-xl shadow-[#364F6B]/5 space-y-4 hidden border border-[#364F6B]/5"
       >
         <div class="flex items-center justify-between">
-          <h2 class="text-sm font-bold text-[#364F6B] tracking-wide uppercase">Pixel-Art Editor & Text</h2>
-          <span class="text-xs px-2 py-0.5 rounded-full bg-[#3FC1C9]/20 text-[#3FC1C9] font-bold">Live JSON</span>
+          <h2 class="text-sm font-bold text-[#364F6B] tracking-wide uppercase">
+            Sketch Pad
+          </h2>
+          <span class="text-xs px-2 py-0.5 rounded-full bg-[#3FC1C9]/20 text-[#3FC1C9] font-bold">
+            250×122 1-Bit
+          </span>
         </div>
-        <div>
-          <label class="block text-xs font-semibold text-[#364F6B]/60 mb-2 ml-1">Motiv wählen</label>
-          <div class="grid grid-cols-3 gap-2">
-            <button onclick="loadMotif('heart')" id="btn-motif-heart" class="p-3 rounded-2xl border-2 border-[#364F6B] bg-[#364F6B]/5 text-center flex flex-col items-center gap-1">
-              <span class="text-lg">❤️</span><span class="text-[11px] font-bold text-[#364F6B]">Herz</span>
-            </button>
-            <button onclick="loadMotif('coffee')" id="btn-motif-coffee" class="p-3 rounded-2xl border-2 border-transparent bg-[#F5F5F5] text-center flex flex-col items-center gap-1">
-              <span class="text-lg">☕</span><span class="text-[11px] font-semibold text-[#364F6B]/70">Kaffee</span>
-            </button>
-            <button onclick="loadMotif('custom')" id="btn-motif-custom" class="p-3 rounded-2xl border-2 border-transparent bg-[#F5F5F5] text-center flex flex-col items-center gap-1">
-              <span class="text-lg">✏️</span><span class="text-[11px] font-semibold text-[#364F6B]/70">Custom</span>
-            </button>
-          </div>
-        </div>
-        <textarea id="pixel-grid-input" rows="8" class="w-full bg-[#364F6B]/5 rounded-xl p-3 text-xs font-mono text-[#364F6B] resize-none"></textarea>
-        <div class="space-y-3">
-          <input type="text" id="mood-status" class="w-full bg-[#F5F5F5] rounded-xl px-4 py-3 text-sm text-[#364F6B]" placeholder="Status-Nachricht" />
-          <input type="text" id="mood-quote" class="w-full bg-[#F5F5F5] rounded-xl px-4 py-3 text-sm text-[#364F6B]" placeholder="Zusatz / Zitat" />
-          <button onclick="saveMood()" class="w-full bg-[#364F6B] text-[#F5F5F5] font-semibold py-3 rounded-xl text-sm">
-            Auf GitHub & Display übertragen 🚀
+
+        <canvas
+          id="draw-canvas"
+          width="250"
+          height="122"
+          class="draw-pad w-full rounded-xl border border-[#364F6B]/20 bg-white cursor-crosshair"
+        ></canvas>
+
+        <div class="grid grid-cols-4 gap-2 text-xs">
+          <button
+            type="button"
+            id="tool-pen"
+            onclick="setDrawTool('pen')"
+            class="py-2.5 rounded-xl font-semibold bg-[#364F6B] text-white transition"
+          >
+            ✏️ Stift
+          </button>
+          <button
+            type="button"
+            id="tool-eraser"
+            onclick="setDrawTool('eraser')"
+            class="py-2.5 rounded-xl font-semibold bg-[#F5F5F5] text-[#364F6B] transition"
+          >
+            🧽 Radierer
+          </button>
+          <button
+            type="button"
+            onclick="invertDraw()"
+            class="py-2.5 rounded-xl font-semibold bg-[#F5F5F5] text-[#364F6B] hover:bg-[#364F6B]/10 transition"
+          >
+            Invert
+          </button>
+          <button
+            type="button"
+            onclick="clearDraw()"
+            class="py-2.5 rounded-xl font-semibold bg-[#FC5185]/10 text-[#FC5185] hover:bg-[#FC5185]/20 transition"
+          >
+            Leer
           </button>
         </div>
+
+        <div class="space-y-1 text-xs">
+          <div class="flex justify-between text-[#364F6B]/70 px-1">
+            <span>Pinselstärke</span>
+            <span id="brush-val">4 px</span>
+          </div>
+          <input
+            id="brush-slider"
+            type="range"
+            min="1"
+            max="16"
+            step="1"
+            value="4"
+            class="w-full accent-[#364F6B]"
+            oninput="document.getElementById('brush-val').textContent = `${this.value} px`"
+          />
+        </div>
+
+        <input
+          type="text"
+          id="draw-caption"
+          class="w-full bg-[#F5F5F5] rounded-xl px-4 py-3 text-sm text-[#364F6B] focus:ring-2 focus:ring-[#3FC1C9] focus:outline-none transition"
+          placeholder="Optionaler Titel / Notiz..."
+        />
+
+        <button
+          onclick="uploadDraw()"
+          class="w-full bg-[#364F6B] text-[#F5F5F5] font-semibold py-3 rounded-xl text-sm shadow-md hover:bg-[#364F6B]/90 active:scale-[0.98] transition"
+        >
+          Sketch auf GitHub & Display senden 🚀
+        </button>
       </section>
 
       <!-- TODO -->
@@ -266,16 +321,146 @@
       let invertPhoto = false;
       let packedBase64 = "";
 
-      const motifs = {
-        heart: ["....######..######....","...########.########...","..####################..",".######################.",".###.#################."],
-        coffee: ["    ###########        ","    #         #    ### ","     #########         "],
-        custom: ["........................","..........####..........","........................"]
-      };
+      let drawTool = "pen";
+      let isDrawing = false;
+      let lastDrawPos = null;
 
       const cropCanvas = document.getElementById("crop-canvas");
       const cropCtx = cropCanvas.getContext("2d");
       const previewCanvas = document.getElementById("preview-canvas");
       const previewCtx = previewCanvas.getContext("2d");
+
+      const drawCanvas = document.getElementById("draw-canvas");
+      const drawCtx = drawCanvas.getContext("2d", { willReadFrequently: true });
+
+      function canvasTo1BitBase64(ctx) {
+        const img = ctx.getImageData(0, 0, EP_W, EP_H).data;
+        const bytesPerRow = Math.ceil(EP_W / 8); // 32 bytes
+        const packed = new Uint8Array(bytesPerRow * EP_H);
+
+        for (let y = 0; y < EP_H; y++) {
+          for (let x = 0; x < EP_W; x++) {
+            const idx = (y * EP_W + x) * 4;
+            const lum = 0.299 * img[idx] + 0.587 * img[idx + 1] + 0.114 * img[idx + 2];
+            if (lum < 128) {
+              packed[y * bytesPerRow + (x >> 3)] |= (0x80 >> (x & 7));
+            }
+          }
+        }
+
+        let bin = "";
+        for (let i = 0; i < packed.length; i++) bin += String.fromCharCode(packed[i]);
+        return btoa(bin);
+      }
+
+      function draw1BitBase64ToCanvas(base64) {
+        if (!base64) return;
+        try {
+          const bin = atob(base64);
+          const bytesPerRow = Math.ceil(EP_W / 8);
+          if (bin.length < bytesPerRow * EP_H) return;
+
+          const out = drawCtx.createImageData(EP_W, EP_H);
+          for (let y = 0; y < EP_H; y++) {
+            for (let x = 0; x < EP_W; x++) {
+              const byte = bin.charCodeAt(y * bytesPerRow + (x >> 3));
+              const isBlack = (byte & (0x80 >> (x & 7))) !== 0;
+              const val = isBlack ? 0 : 255;
+              const idx = (y * EP_W + x) * 4;
+              out.data[idx] = val;
+              out.data[idx + 1] = val;
+              out.data[idx + 2] = val;
+              out.data[idx + 3] = 255;
+            }
+          }
+          drawCtx.putImageData(out, 0, 0);
+        } catch (err) {
+          console.error("Fehler beim Laden von draw.json:", err);
+        }
+      }
+
+      function clearDraw() {
+        drawCtx.fillStyle = "#ffffff";
+        drawCtx.fillRect(0, 0, EP_W, EP_H);
+      }
+
+      function invertDraw() {
+        const img = drawCtx.getImageData(0, 0, EP_W, EP_H);
+        const d = img.data;
+        for (let i = 0; i < d.length; i += 4) {
+          d[i] = 255 - d[i];
+          d[i + 1] = 255 - d[i + 1];
+          d[i + 2] = 255 - d[i + 2];
+        }
+        drawCtx.putImageData(img, 0, 0);
+      }
+
+      function setDrawTool(tool) {
+        drawTool = tool;
+        document.getElementById("tool-pen").className =
+          tool === "pen"
+            ? "py-2.5 rounded-xl font-semibold bg-[#364F6B] text-white transition"
+            : "py-2.5 rounded-xl font-semibold bg-[#F5F5F5] text-[#364F6B] transition";
+        document.getElementById("tool-eraser").className =
+          tool === "eraser"
+            ? "py-2.5 rounded-xl font-semibold bg-[#364F6B] text-white transition"
+            : "py-2.5 rounded-xl font-semibold bg-[#F5F5F5] text-[#364F6B] transition";
+      }
+
+      function setupDrawEvents() {
+        clearDraw();
+
+        const getPos = (e) => {
+          const r = drawCanvas.getBoundingClientRect();
+          return {
+            x: ((e.clientX - r.left) / r.width) * EP_W,
+            y: ((e.clientY - r.top) / r.height) * EP_H,
+          };
+        };
+
+        const strokeColor = () => (drawTool === "eraser" ? "#ffffff" : "#000000");
+
+        drawCanvas.addEventListener("pointerdown", (e) => {
+          isDrawing = true;
+          lastDrawPos = getPos(e);
+          drawCanvas.setPointerCapture(e.pointerId);
+
+          const size = Number(document.getElementById("brush-slider").value);
+          drawCtx.fillStyle = strokeColor();
+          drawCtx.beginPath();
+          drawCtx.arc(lastDrawPos.x, lastDrawPos.y, Math.max(0.5, size / 2), 0, Math.PI * 2);
+          drawCtx.fill();
+        });
+
+        drawCanvas.addEventListener("pointermove", (e) => {
+          if (!isDrawing || !lastDrawPos) return;
+          const p = getPos(e);
+          const size = Number(document.getElementById("brush-slider").value);
+
+          drawCtx.strokeStyle = strokeColor();
+          drawCtx.lineWidth = size;
+          drawCtx.lineCap = "round";
+          drawCtx.lineJoin = "round";
+          drawCtx.beginPath();
+          drawCtx.moveTo(lastDrawPos.x, lastDrawPos.y);
+          drawCtx.lineTo(p.x, p.y);
+          drawCtx.stroke();
+          lastDrawPos = p;
+        });
+
+        const stop = () => {
+          isDrawing = false;
+          lastDrawPos = null;
+        };
+        drawCanvas.addEventListener("pointerup", stop);
+        drawCanvas.addEventListener("pointercancel", stop);
+      }
+
+      async function uploadDraw() {
+        const data = canvasTo1BitBase64(drawCtx);
+        const caption = document.getElementById("draw-caption").value.trim();
+        await sendData("draw.json", { width: EP_W, height: EP_H, caption, data });
+      }
 
       function setupPanEvents() {
         const start = (x, y) => { if (!uploadedImg) return; isDragging = true; dragStartX = x - panX; dragStartY = y - panY; };
@@ -338,7 +523,6 @@
           return;
         }
 
-        // Cover-Fit in 250x122 + Zoom + Pan
         const scale = Math.max(EP_W / uploadedImg.width, EP_H / uploadedImg.height) * zoom;
         const drawW = uploadedImg.width * scale;
         const drawH = uploadedImg.height * scale;
@@ -401,27 +585,12 @@
         }
 
         previewCtx.putImageData(outImg, 0, 0);
-
-        let bin = "";
-        for (let i = 0; i < packed.length; i++) bin += String.fromCharCode(packed[i]);
-        packedBase64 = btoa(bin);
+        packedBase64 = canvasTo1BitBase64(previewCtx);
       }
 
       async function uploadPhoto() {
         if (!packedBase64) return showToast("Bitte zuerst ein Foto wählen");
         await sendData("image.json", { width: EP_W, height: EP_H, data: packedBase64 });
-      }
-
-      function loadMotif(motifKey) {
-        const grid = motifs[motifKey];
-        if (grid) document.getElementById("pixel-grid-input").value = grid.join("\n");
-        ["heart", "coffee", "custom"].forEach(k => {
-          const btn = document.getElementById(`btn-motif-${k}`);
-          if (!btn) return;
-          btn.className = k === motifKey
-            ? "p-3 rounded-2xl border-2 border-[#364F6B] bg-[#364F6B]/5 text-center flex flex-col items-center gap-1"
-            : "p-3 rounded-2xl border-2 border-transparent bg-[#F5F5F5] text-center flex flex-col items-center gap-1";
-        });
       }
 
       async function fetchDataFromCloud(file) {
@@ -448,7 +617,7 @@
 
       async function setMode(mode) {
         currentMode = mode;
-        ["hvv", "mood", "todo", "image"].forEach(m => {
+        ["hvv", "draw", "todo", "image"].forEach(m => {
           const btn = document.getElementById(`btn-${m}`);
           btn.className = m === mode
             ? "py-2.5 rounded-xl text-xs font-semibold transition-all bg-[#364F6B] text-[#F5F5F5] shadow-sm"
@@ -459,12 +628,11 @@
         if (mode === "todo") {
           const data = await fetchDataFromCloud("todo.json");
           if (data?.tasks) { tasks = data.tasks; renderTasks(); }
-        } else if (mode === "mood") {
-          const data = await fetchDataFromCloud("mood.json");
+        } else if (mode === "draw") {
+          const data = await fetchDataFromCloud("draw.json");
           if (data) {
-            if (Array.isArray(data.art)) document.getElementById("pixel-grid-input").value = data.art.join("\n");
-            if (data.status) document.getElementById("mood-status").value = data.status;
-            if (data.quote) document.getElementById("mood-quote").value = data.quote;
+            if (typeof data.caption === "string") document.getElementById("draw-caption").value = data.caption;
+            if (typeof data.data === "string" && data.data.length > 0) draw1BitBase64ToCanvas(data.data);
           }
         }
 
@@ -511,16 +679,9 @@
         saveTasksToCloud();
       }
       function deleteTask(i) { tasks.splice(i, 1); renderTasks(); saveTasksToCloud(); }
-      async function saveMood() {
-        await sendData("mood.json", {
-          art: document.getElementById("pixel-grid-input").value.split("\n"),
-          status: document.getElementById("mood-status").value,
-          quote: document.getElementById("mood-quote").value
-        });
-      }
 
       setupPanEvents();
-      loadMotif("heart");
+      setupDrawEvents();
       fetchDataFromCloud("todo.json").then(d => { if (d?.tasks) { tasks = d.tasks; renderTasks(); } });
     </script>
   </body>

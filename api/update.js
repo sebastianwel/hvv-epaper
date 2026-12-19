@@ -1,7 +1,7 @@
 export default async function handler(req, res) {
     const owner = 'sebastianwel'; // Dein GitHub Benutzername
     const repo = 'hvv-epaper'; // Dein Repository Name
-    const allowedFiles = ['config.json', 'draw.json', 'mood.json', 'todo.json'];
+    const allowedFiles = ['config.json', 'draw.json', 'image.json', 'mood.json', 'todo.json'];
 
     // GET: Aktuelle Datei von GitHub laden
     if (req.method === 'GET') {

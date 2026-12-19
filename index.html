@@ -88,19 +88,34 @@
           </span>
         </div>
 
-        <label class="block w-full cursor-pointer">
-          <input
-            type="file"
-            id="photo-input"
-            accept="image/*"
-            capture="environment"
-            class="hidden"
-            onchange="handlePhotoFile(event)"
-          />
-          <div class="w-full py-3 px-4 rounded-xl bg-[#F5F5F5] border border-dashed border-[#364F6B]/30 text-center text-xs font-semibold text-[#364F6B] hover:bg-[#364F6B]/5 transition">
-            📷 Foto aufnehmen oder aus Galerie wählen
-          </div>
-        </label>
+        <div class="grid grid-cols-2 gap-2">
+          <label class="block cursor-pointer">
+            <input
+              type="file"
+              id="photo-camera-input"
+              accept="image/*"
+              capture="environment"
+              class="hidden"
+              onchange="handlePhotoFile(event)"
+            />
+            <div class="w-full py-3 px-3 rounded-xl bg-[#F5F5F5] border border-dashed border-[#364F6B]/30 text-center text-xs font-semibold text-[#364F6B] hover:bg-[#364F6B]/5 transition">
+              📷 Foto aufnehmen
+            </div>
+          </label>
+
+          <label class="block cursor-pointer">
+            <input
+              type="file"
+              id="photo-upload-input"
+              accept="image/png,image/jpeg,image/webp,image/*"
+              class="hidden"
+              onchange="handlePhotoFile(event)"
+            />
+            <div class="w-full py-3 px-3 rounded-xl bg-[#F5F5F5] border border-dashed border-[#364F6B]/30 text-center text-xs font-semibold text-[#364F6B] hover:bg-[#364F6B]/5 transition">
+              🖼️ Bild hochladen
+            </div>
+          </label>
+        </div>
 
         <!-- Crop-Bereich im exakten 250:122 Seitenverhältnis -->
         <div class="space-y-1">
@@ -300,6 +315,7 @@
           img.src = reader.result;
         };
         reader.readAsDataURL(file);
+        event.target.value = "";
       }
 
       function renderDithered() {

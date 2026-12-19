@@ -7,7 +7,6 @@
       content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"
     />
     <title>E-Paper Hub</title>
-    <!-- Tailwind CSS v4 CDN -->
     <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
     <style>
       body {
@@ -17,12 +16,14 @@
         background-color: #f5f5f5;
         color: #364f6b;
       }
+      canvas.epaper-preview {
+        image-rendering: pixelated;
+        image-rendering: crisp-edges;
+      }
     </style>
   </head>
   <body class="min-h-screen pb-12 flex flex-col items-center antialiased">
     <div class="w-full max-w-md px-4 pt-8 space-y-6">
-      
-      <!-- iOS Style Header -->
       <header class="flex justify-between items-center px-2">
         <div>
           <h1 class="text-2xl font-bold tracking-tight text-[#364F6B]">
@@ -41,230 +42,378 @@
 
       <!-- Mode Selector -->
       <section
-        class="bg-[#364F6B]/5 p-1.5 rounded-2xl flex gap-1 shadow-inner backdrop-blur-md"
+        class="bg-[#364F6B]/5 p-1.5 rounded-2xl grid grid-cols-4 gap-1 shadow-inner"
       >
         <button
           onclick="setMode('hvv')"
           id="btn-hvv"
-          class="flex-1 py-2.5 rounded-xl text-xs font-semibold transition-all duration-200 bg-[#364F6B] text-[#F5F5F5] shadow-sm"
+          class="py-2.5 rounded-xl text-xs font-semibold transition-all bg-[#364F6B] text-[#F5F5F5] shadow-sm"
         >
           HVV
         </button>
         <button
           onclick="setMode('mood')"
           id="btn-mood"
-          class="flex-1 py-2.5 rounded-xl text-xs font-semibold transition-all duration-200 text-[#364F6B]/70 hover:text-[#364F6B]"
+          class="py-2.5 rounded-xl text-xs font-semibold transition-all text-[#364F6B]/70 hover:text-[#364F6B]"
         >
-          Pixel-Art & Mood
+          Mood
         </button>
         <button
           onclick="setMode('todo')"
           id="btn-todo"
-          class="flex-1 py-2.5 rounded-xl text-xs font-semibold transition-all duration-200 text-[#364F6B]/70 hover:text-[#364F6B]"
+          class="py-2.5 rounded-xl text-xs font-semibold transition-all text-[#364F6B]/70 hover:text-[#364F6B]"
         >
           To-Do
         </button>
+        <button
+          onclick="setMode('image')"
+          id="btn-image"
+          class="py-2.5 rounded-xl text-xs font-semibold transition-all text-[#364F6B]/70 hover:text-[#364F6B]"
+        >
+          Foto
+        </button>
       </section>
 
-      <!-- MOOD & PIXEL-ART EDITOR CONFIG -->
+      <!-- FOTO / GAMEBOY CAM -->
+      <section
+        id="section-image"
+        class="bg-white rounded-3xl p-5 shadow-xl shadow-[#364F6B]/5 space-y-4 hidden border border-[#364F6B]/5"
+      >
+        <div class="flex items-center justify-between">
+          <h2 class="text-sm font-bold text-[#364F6B] tracking-wide uppercase">
+            E-Paper Foto-Cam
+          </h2>
+          <span class="text-xs px-2 py-0.5 rounded-full bg-[#3FC1C9]/20 text-[#3FC1C9] font-bold">
+            250×122 1-Bit
+          </span>
+        </div>
+
+        <label class="block w-full cursor-pointer">
+          <input
+            type="file"
+            id="photo-input"
+            accept="image/*"
+            capture="environment"
+            class="hidden"
+            onchange="handlePhotoFile(event)"
+          />
+          <div class="w-full py-3 px-4 rounded-xl bg-[#F5F5F5] border border-dashed border-[#364F6B]/30 text-center text-xs font-semibold text-[#364F6B] hover:bg-[#364F6B]/5 transition">
+            📷 Foto aufnehmen oder aus Galerie wählen
+          </div>
+        </label>
+
+        <!-- Crop-Bereich im exakten 250:122 Seitenverhältnis -->
+        <div class="space-y-1">
+          <div class="flex justify-between text-[11px] text-[#364F6B]/60 px-1">
+            <span>Ausschnitt (ziehen zum Verschieben)</span>
+            <span>2.05 : 1</span>
+          </div>
+          <canvas
+            id="crop-canvas"
+            width="250"
+            height="122"
+            class="w-full rounded-xl border border-[#364F6B]/15 bg-[#eef1f4] touch-none cursor-grab active:cursor-grabbing"
+          ></canvas>
+        </div>
+
+        <!-- Regler -->
+        <div class="space-y-3 text-xs">
+          <div>
+            <div class="flex justify-between text-[#364F6B]/70 mb-1">
+              <span>Zoom</span>
+              <span id="zoom-val">1.0×</span>
+            </div>
+            <input id="zoom-slider" type="range" min="1" max="3.5" step="0.05" value="1" class="w-full accent-[#364F6B]" oninput="renderDithered()" />
+          </div>
+
+          <div>
+            <div class="flex justify-between text-[#364F6B]/70 mb-1">
+              <span>Kontrast</span>
+              <span id="contrast-val">1.2</span>
+            </div>
+            <input id="contrast-slider" type="range" min="0.5" max="2.5" step="0.05" value="1.2" class="w-full accent-[#364F6B]" oninput="renderDithered()" />
+          </div>
+
+          <div>
+            <div class="flex justify-between text-[#364F6B]/70 mb-1">
+              <span>Helligkeit / Threshold</span>
+              <span id="thresh-val">128</span>
+            </div>
+            <input id="thresh-slider" type="range" min="60" max="200" step="1" value="128" class="w-full accent-[#364F6B]" oninput="renderDithered()" />
+          </div>
+
+          <div class="grid grid-cols-2 gap-2">
+            <select id="dither-algo" onchange="renderDithered()" class="bg-[#F5F5F5] rounded-xl px-3 py-2.5 text-xs font-semibold text-[#364F6B]">
+              <option value="atkinson">Atkinson (GameBoy/Kult)</option>
+              <option value="floyd">Floyd-Steinberg (Foto)</option>
+            </select>
+            <button
+              type="button"
+              onclick="invertPhoto = !invertPhoto; renderDithered();"
+              class="bg-[#F5F5F5] rounded-xl px-3 py-2.5 text-xs font-semibold text-[#364F6B] hover:bg-[#364F6B]/10 transition"
+            >
+              Farben invertieren
+            </button>
+          </div>
+        </div>
+
+        <!-- E-Paper Vorschau -->
+        <div class="space-y-1">
+          <div class="text-[11px] text-[#364F6B]/60 px-1">E-Paper Vorschau</div>
+          <canvas
+            id="preview-canvas"
+            width="250"
+            height="122"
+            class="epaper-preview w-full rounded-xl border border-[#364F6B]/20 bg-white"
+          ></canvas>
+        </div>
+
+        <button
+          onclick="uploadPhoto()"
+          class="w-full bg-[#364F6B] text-[#F5F5F5] font-semibold py-3 rounded-xl text-sm shadow-md hover:bg-[#364F6B]/90 active:scale-[0.98] transition"
+        >
+          Foto auf GitHub & Display senden 🚀
+        </button>
+      </section>
+
+      <!-- MOOD -->
       <section
         id="section-mood"
         class="bg-white rounded-3xl p-5 shadow-xl shadow-[#364F6B]/5 space-y-4 hidden border border-[#364F6B]/5"
       >
         <div class="flex items-center justify-between">
-          <h2 class="text-sm font-bold text-[#364F6B] tracking-wide uppercase">
-            Pixel-Art Editor & Text
-          </h2>
-          <span
-            class="text-xs px-2 py-0.5 rounded-full bg-[#3FC1C9]/20 text-[#3FC1C9] font-bold"
-            >Live JSON</span
-          >
+          <h2 class="text-sm font-bold text-[#364F6B] tracking-wide uppercase">Pixel-Art Editor & Text</h2>
+          <span class="text-xs px-2 py-0.5 rounded-full bg-[#3FC1C9]/20 text-[#3FC1C9] font-bold">Live JSON</span>
         </div>
-
         <div>
           <label class="block text-xs font-semibold text-[#364F6B]/60 mb-2 ml-1">Motiv wählen</label>
           <div class="grid grid-cols-3 gap-2">
-            <button onclick="loadMotif('heart')" id="btn-motif-heart" class="p-3 rounded-2xl border-2 border-[#364F6B] bg-[#364F6B]/5 text-center transition flex flex-col items-center gap-1">
-              <span class="text-lg">❤️</span>
-              <span class="text-[11px] font-bold text-[#364F6B]">Herz</span>
+            <button onclick="loadMotif('heart')" id="btn-motif-heart" class="p-3 rounded-2xl border-2 border-[#364F6B] bg-[#364F6B]/5 text-center flex flex-col items-center gap-1">
+              <span class="text-lg">❤️</span><span class="text-[11px] font-bold text-[#364F6B]">Herz</span>
             </button>
-            <button onclick="loadMotif('coffee')" id="btn-motif-coffee" class="p-3 rounded-2xl border-2 border-transparent bg-[#F5F5F5] text-center transition flex flex-col items-center gap-1 hover:border-[#364F6B]/30">
-              <span class="text-lg">☕</span>
-              <span class="text-[11px] font-semibold text-[#364F6B]/70">Kaffee</span>
+            <button onclick="loadMotif('coffee')" id="btn-motif-coffee" class="p-3 rounded-2xl border-2 border-transparent bg-[#F5F5F5] text-center flex flex-col items-center gap-1">
+              <span class="text-lg">☕</span><span class="text-[11px] font-semibold text-[#364F6B]/70">Kaffee</span>
             </button>
-            <button onclick="loadMotif('custom')" id="btn-motif-custom" class="p-3 rounded-2xl border-2 border-transparent bg-[#F5F5F5] text-center transition flex flex-col items-center gap-1 hover:border-[#364F6B]/30">
-              <span class="text-lg">✏️</span>
-              <span class="text-[11px] font-semibold text-[#364F6B]/70">Custom</span>
+            <button onclick="loadMotif('custom')" id="btn-motif-custom" class="p-3 rounded-2xl border-2 border-transparent bg-[#F5F5F5] text-center flex flex-col items-center gap-1">
+              <span class="text-lg">✏️</span><span class="text-[11px] font-semibold text-[#364F6B]/70">Custom</span>
             </button>
           </div>
         </div>
-
-        <div>
-          <label class="block text-xs font-semibold text-[#364F6B]/60 mb-1 ml-1">Pixel-Grid (Matrix)</label>
-          <textarea
-            id="pixel-grid-input"
-            rows="8"
-            class="w-full bg-[#364F6B]/5 border-none rounded-xl p-3 text-xs font-mono text-[#364F6B] focus:ring-2 focus:ring-[#3FC1C9] focus:outline-none transition leading-tight resize-none"
-            placeholder="Hier das Raster aus # und . bearbeiten..."
-          ></textarea>
-        </div>
-
-        <div class="space-y-3 pt-1">
-          <div>
-            <label class="block text-xs font-semibold text-[#364F6B]/60 mb-1 ml-1">Status-Nachricht</label>
-            <input
-              type="text"
-              id="mood-status"
-              class="w-full bg-[#F5F5F5] border-none rounded-xl px-4 py-3 text-sm text-[#364F6B] focus:ring-2 focus:ring-[#3FC1C9] focus:outline-none transition"
-              placeholder="z.B. Eigene Nachricht..."
-            />
-          </div>
-          <div>
-            <label class="block text-xs font-semibold text-[#364F6B]/60 mb-1 ml-1">Zusatz / Zitat</label>
-            <input
-              type="text"
-              id="mood-quote"
-              class="w-full bg-[#F5F5F5] border-none rounded-xl px-4 py-3 text-sm text-[#364F6B] focus:ring-2 focus:ring-[#3FC1C9] focus:outline-none transition"
-              placeholder="Dein Untertitel"
-            />
-          </div>
-          <button
-            onclick="saveMood()"
-            class="w-full bg-[#364F6B] text-[#F5F5F5] font-semibold py-3 rounded-xl text-sm shadow-md hover:bg-[#364F6B]/90 active:scale-[0.98] transition"
-          >
+        <textarea id="pixel-grid-input" rows="8" class="w-full bg-[#364F6B]/5 rounded-xl p-3 text-xs font-mono text-[#364F6B] resize-none"></textarea>
+        <div class="space-y-3">
+          <input type="text" id="mood-status" class="w-full bg-[#F5F5F5] rounded-xl px-4 py-3 text-sm text-[#364F6B]" placeholder="Status-Nachricht" />
+          <input type="text" id="mood-quote" class="w-full bg-[#F5F5F5] rounded-xl px-4 py-3 text-sm text-[#364F6B]" placeholder="Zusatz / Zitat" />
+          <button onclick="saveMood()" class="w-full bg-[#364F6B] text-[#F5F5F5] font-semibold py-3 rounded-xl text-sm">
             Auf GitHub & Display übertragen 🚀
           </button>
         </div>
       </section>
 
-      <!-- TO-DO LIST CONFIG -->
+      <!-- TODO -->
       <section
         id="section-todo"
         class="bg-white rounded-3xl p-5 shadow-xl shadow-[#364F6B]/5 space-y-4 hidden border border-[#364F6B]/5"
       >
         <div class="flex items-center justify-between">
-          <h2 class="text-sm font-bold text-[#364F6B] tracking-wide uppercase">
-            To-Do Fokus
-          </h2>
-          <span
-            id="todo-counter"
-            class="text-xs px-2 py-0.5 rounded-full bg-[#FC5185]/10 text-[#FC5185] font-bold"
-            >0 offen</span
-          >
+          <h2 class="text-sm font-bold text-[#364F6B] tracking-wide uppercase">To-Do Fokus</h2>
+          <span id="todo-counter" class="text-xs px-2 py-0.5 rounded-full bg-[#FC5185]/10 text-[#FC5185] font-bold">0 offen</span>
         </div>
-
         <div class="flex gap-2">
-          <input
-            type="text"
-            id="new-todo-text"
-            class="flex-1 bg-[#F5F5F5] border-none rounded-xl px-4 py-3 text-sm text-[#364F6B] focus:ring-2 focus:ring-[#3FC1C9] focus:outline-none transition"
-            placeholder="Neue Aufgabe hinzufügen..."
-            onkeypress="if (event.key === 'Enter') addTodo();"
-          />
-          <button
-            onclick="addTodo()"
-            class="bg-[#3FC1C9] text-[#364F6B] font-bold px-5 rounded-xl text-sm shadow-md hover:opacity-90 active:scale-[0.98] transition flex items-center justify-center"
-          >
-            +
-          </button>
+          <input type="text" id="new-todo-text" class="flex-1 bg-[#F5F5F5] rounded-xl px-4 py-3 text-sm text-[#364F6B]" placeholder="Neue Aufgabe hinzufügen..." onkeypress="if (event.key === 'Enter') addTodo();" />
+          <button onclick="addTodo()" class="bg-[#3FC1C9] text-[#364F6B] font-bold px-5 rounded-xl text-sm">+</button>
         </div>
-
         <div id="todo-list" class="space-y-2 max-h-64 overflow-y-auto pr-1"></div>
       </section>
 
-      <!-- HVV INFO CARD -->
+      <!-- HVV -->
       <section
         id="section-hvv"
         class="bg-white rounded-3xl p-6 shadow-xl shadow-[#364F6B]/5 space-y-3 border border-[#364F6B]/5 text-center py-10"
       >
-        <div
-          class="w-12 h-12 bg-[#3FC1C9]/20 text-[#3FC1C9] rounded-2xl mx-auto flex items-center justify-center text-xl font-bold"
-        >
-          🚇
-        </div>
+        <div class="w-12 h-12 bg-[#3FC1C9]/20 text-[#3FC1C9] rounded-2xl mx-auto flex items-center justify-center text-xl font-bold">🚇</div>
         <h2 class="text-base font-bold text-[#364F6B]">HVV Monitor aktiv</h2>
-        <p class="text-xs text-[#364F6B]/60 max-w-xs mx-auto">
-          Das Display zeigt aktuell die live Fahrplandaten deiner Station an.
-          Wähle oben einen anderen Modus, um das Display fernzusteuern.
-        </p>
+        <p class="text-xs text-[#364F6B]/60 max-w-xs mx-auto">Das Display zeigt aktuell die live Fahrplandaten deiner Station an.</p>
       </section>
 
-      <!-- Status Toast -->
-      <div
-        id="status-toast"
-        class="fixed bottom-6 left-1/2 -translate-x-1/2 bg-[#364F6B] text-[#F5F5F5] px-4 py-2.5 rounded-full text-xs font-medium shadow-2xl transition-all duration-300 opacity-0 pointer-events-none"
-      >
+      <div id="status-toast" class="fixed bottom-6 left-1/2 -translate-x-1/2 bg-[#364F6B] text-[#F5F5F5] px-4 py-2.5 rounded-full text-xs font-medium shadow-2xl transition-all duration-300 opacity-0 pointer-events-none">
         Gespeichert!
       </div>
     </div>
 
     <script>
+      const EP_W = 250;
+      const EP_H = 122;
       let currentMode = "hvv";
       let tasks = [];
+      let uploadedImg = null;
+      let panX = 0, panY = 0;
+      let isDragging = false, dragStartX = 0, dragStartY = 0;
+      let invertPhoto = false;
+      let packedBase64 = "";
 
       const motifs = {
-        heart: [
-          "....######..######....",
-          "...########.########...",
-          "..####################..",
-          ".######################.",
-          ".###.#################.",
-          "########################",
-          "########################",
-          "########################",
-          ".######################.",
-          "..####################..",
-          "...##################...",
-          "....################....",
-          "     ##############     "
-        ],
-        coffee: [
-          "    ###########        ",
-          "    #         #    ### ",
-          "    #         #   #   #",
-          "    #         #  #     #",
-          "    #         #   #   #",
-          "    #         #    ### ",
-          "     #########         ",
-          " ###################   "
-        ],
-        custom: [
-          "........................",
-          "..........####..........",
-          ".........#....#.........",
-          ".........#....#.........",
-          "..........####..........",
-          "........................"
-        ]
+        heart: ["....######..######....","...########.########...","..####################..",".######################.",".###.#################."],
+        coffee: ["    ###########        ","    #         #    ### ","     #########         "],
+        custom: ["........................","..........####..........","........................"]
       };
+
+      const cropCanvas = document.getElementById("crop-canvas");
+      const cropCtx = cropCanvas.getContext("2d");
+      const previewCanvas = document.getElementById("preview-canvas");
+      const previewCtx = previewCanvas.getContext("2d");
+
+      function setupPanEvents() {
+        const start = (x, y) => { if (!uploadedImg) return; isDragging = true; dragStartX = x - panX; dragStartY = y - panY; };
+        const move = (x, y) => { if (!isDragging) return; panX = x - dragStartX; panY = y - dragStartY; renderDithered(); };
+        const end = () => { isDragging = false; };
+
+        cropCanvas.addEventListener("mousedown", e => start(e.offsetX, e.offsetY));
+        cropCanvas.addEventListener("mousemove", e => move(e.offsetX, e.offsetY));
+        window.addEventListener("mouseup", end);
+
+        cropCanvas.addEventListener("touchstart", e => {
+          const r = cropCanvas.getBoundingClientRect();
+          const t = e.touches[0];
+          start((t.clientX - r.left) * (EP_W / r.width), (t.clientY - r.top) * (EP_H / r.height));
+        }, { passive: true });
+        cropCanvas.addEventListener("touchmove", e => {
+          if (!isDragging) return;
+          const r = cropCanvas.getBoundingClientRect();
+          const t = e.touches[0];
+          move((t.clientX - r.left) * (EP_W / r.width), (t.clientY - r.top) * (EP_H / r.height));
+        }, { passive: true });
+        window.addEventListener("touchend", end);
+      }
+
+      function handlePhotoFile(event) {
+        const file = event.target.files?.[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = () => {
+          const img = new Image();
+          img.onload = () => {
+            uploadedImg = img;
+            panX = 0; panY = 0;
+            document.getElementById("zoom-slider").value = 1;
+            renderDithered();
+          };
+          img.src = reader.result;
+        };
+        reader.readAsDataURL(file);
+      }
+
+      function renderDithered() {
+        const zoom = parseFloat(document.getElementById("zoom-slider").value);
+        const contrast = parseFloat(document.getElementById("contrast-slider").value);
+        const threshold = parseInt(document.getElementById("thresh-slider").value, 10);
+        const algo = document.getElementById("dither-algo").value;
+
+        document.getElementById("zoom-val").textContent = `${zoom.toFixed(2)}×`;
+        document.getElementById("contrast-val").textContent = contrast.toFixed(2);
+        document.getElementById("thresh-val").textContent = threshold;
+
+        cropCtx.fillStyle = "#ffffff";
+        cropCtx.fillRect(0, 0, EP_W, EP_H);
+
+        if (!uploadedImg) {
+          previewCtx.fillStyle = "#ffffff";
+          previewCtx.fillRect(0, 0, EP_W, EP_H);
+          packedBase64 = "";
+          return;
+        }
+
+        // Cover-Fit in 250x122 + Zoom + Pan
+        const scale = Math.max(EP_W / uploadedImg.width, EP_H / uploadedImg.height) * zoom;
+        const drawW = uploadedImg.width * scale;
+        const drawH = uploadedImg.height * scale;
+        const maxPanX = Math.max(0, (drawW - EP_W) / 2);
+        const maxPanY = Math.max(0, (drawH - EP_H) / 2);
+        panX = Math.max(-maxPanX, Math.min(maxPanX, panX));
+        panY = Math.max(-maxPanY, Math.min(maxPanY, panY));
+
+        const dx = (EP_W - drawW) / 2 + panX;
+        const dy = (EP_H - drawH) / 2 + panY;
+        cropCtx.drawImage(uploadedImg, dx, dy, drawW, drawH);
+
+        const src = cropCtx.getImageData(0, 0, EP_W, EP_H);
+        const gray = new Float32Array(EP_W * EP_H);
+
+        for (let i = 0; i < EP_W * EP_H; i++) {
+          let lum = 0.299 * src.data[i * 4] + 0.587 * src.data[i * 4 + 1] + 0.114 * src.data[i * 4 + 2];
+          lum = (lum - 128) * contrast + 128;
+          if (invertPhoto) lum = 255 - lum;
+          gray[i] = Math.max(0, Math.min(255, lum));
+        }
+
+        const addErr = (x, y, err, factor) => {
+          if (x < 0 || x >= EP_W || y < 0 || y >= EP_H) return;
+          gray[y * EP_W + x] = Math.max(0, Math.min(255, gray[y * EP_W + x] + err * factor));
+        };
+
+        const outImg = previewCtx.createImageData(EP_W, EP_H);
+        const bytesPerRow = Math.ceil(EP_W / 8); // 32 bytes
+        const packed = new Uint8Array(bytesPerRow * EP_H);
+
+        for (let y = 0; y < EP_H; y++) {
+          for (let x = 0; x < EP_W; x++) {
+            const idx = y * EP_W + x;
+            const oldVal = gray[idx];
+            const isBlack = oldVal < threshold;
+            const newVal = isBlack ? 0 : 255;
+            const err = oldVal - newVal;
+
+            if (algo === "atkinson") {
+              const e = err / 8;
+              addErr(x + 1, y, e, 1); addErr(x + 2, y, e, 1);
+              addErr(x - 1, y + 1, e, 1); addErr(x, y + 1, e, 1); addErr(x + 1, y + 1, e, 1);
+              addErr(x, y + 2, e, 1);
+            } else {
+              addErr(x + 1, y, err, 7 / 16);
+              addErr(x - 1, y + 1, err, 3 / 16);
+              addErr(x, y + 1, err, 5 / 16);
+              addErr(x + 1, y + 1, err, 1 / 16);
+            }
+
+            if (isBlack) {
+              packed[y * bytesPerRow + (x >> 3)] |= (0x80 >> (x & 7));
+            }
+
+            const pIdx = idx * 4;
+            outImg.data[pIdx] = outImg.data[pIdx + 1] = outImg.data[pIdx + 2] = newVal;
+            outImg.data[pIdx + 3] = 255;
+          }
+        }
+
+        previewCtx.putImageData(outImg, 0, 0);
+
+        let bin = "";
+        for (let i = 0; i < packed.length; i++) bin += String.fromCharCode(packed[i]);
+        packedBase64 = btoa(bin);
+      }
+
+      async function uploadPhoto() {
+        if (!packedBase64) return showToast("Bitte zuerst ein Foto wählen");
+        await sendData("image.json", { width: EP_W, height: EP_H, data: packedBase64 });
+      }
 
       function loadMotif(motifKey) {
         const grid = motifs[motifKey];
-        if (grid) {
-          document.getElementById("pixel-grid-input").value = grid.join("\n");
-        }
-        ['heart', 'coffee', 'custom'].forEach(k => {
+        if (grid) document.getElementById("pixel-grid-input").value = grid.join("\n");
+        ["heart", "coffee", "custom"].forEach(k => {
           const btn = document.getElementById(`btn-motif-${k}`);
-          if(!btn) return;
-          if(k === motifKey) {
-            btn.className = "p-3 rounded-2xl border-2 border-[#364F6B] bg-[#364F6B]/5 text-center transition flex flex-col items-center gap-1";
-            btn.querySelector("span:last-child").className = "text-[11px] font-bold text-[#364F6B]";
-          } else {
-            btn.className = "p-3 rounded-2xl border-2 border-transparent bg-[#F5F5F5] text-center transition flex flex-col items-center gap-1 hover:border-[#364F6B]/30";
-            btn.querySelector("span:last-child").className = "text-[11px] font-semibold text-[#364F6B]/70";
-          }
+          if (!btn) return;
+          btn.className = k === motifKey
+            ? "p-3 rounded-2xl border-2 border-[#364F6B] bg-[#364F6B]/5 text-center flex flex-col items-center gap-1"
+            : "p-3 rounded-2xl border-2 border-transparent bg-[#F5F5F5] text-center flex flex-col items-center gap-1";
         });
       }
 
       async function fetchDataFromCloud(file) {
         try {
           const res = await fetch(`/api/update?file=${file}`);
-          if (!res.ok) throw new Error("Fehler beim Laden");
+          if (!res.ok) return null;
           return await res.json();
-        } catch (err) {
-          console.error(err);
-          return null;
-        }
+        } catch { return null; }
       }
 
       async function sendData(file, content) {
@@ -283,43 +432,32 @@
 
       async function setMode(mode) {
         currentMode = mode;
-        ["hvv", "mood", "todo"].forEach((m) => {
+        ["hvv", "mood", "todo", "image"].forEach(m => {
           const btn = document.getElementById(`btn-${m}`);
-          if (m === mode) {
-            btn.className = "flex-1 py-2.5 rounded-xl text-xs font-semibold transition-all duration-200 bg-[#364F6B] text-[#F5F5F5] shadow-sm";
-          } else {
-            btn.className = "flex-1 py-2.5 rounded-xl text-xs font-semibold transition-all duration-200 text-[#364F6B]/70 hover:text-[#364F6B]";
-          }
+          btn.className = m === mode
+            ? "py-2.5 rounded-xl text-xs font-semibold transition-all bg-[#364F6B] text-[#F5F5F5] shadow-sm"
+            : "py-2.5 rounded-xl text-xs font-semibold transition-all text-[#364F6B]/70 hover:text-[#364F6B]";
+          document.getElementById(`section-${m}`).classList.toggle("hidden", m !== mode);
         });
 
-        document.getElementById("section-hvv").classList.toggle("hidden", mode !== "hvv");
-        document.getElementById("section-mood").classList.toggle("hidden", mode !== "mood");
-        document.getElementById("section-todo").classList.toggle("hidden", mode !== "todo");
-
-        // Wenn in Modus gewechselt wird, Daten von GitHub laden
         if (mode === "todo") {
           const data = await fetchDataFromCloud("todo.json");
-          if (data && data.tasks) {
-            tasks = data.tasks;
-            renderTasks();
-          }
+          if (data?.tasks) { tasks = data.tasks; renderTasks(); }
         } else if (mode === "mood") {
           const data = await fetchDataFromCloud("mood.json");
           if (data) {
-            if (data.art && Array.isArray(data.art)) {
-              document.getElementById("pixel-grid-input").value = data.art.join("\n");
-            }
+            if (Array.isArray(data.art)) document.getElementById("pixel-grid-input").value = data.art.join("\n");
             if (data.status) document.getElementById("mood-status").value = data.status;
             if (data.quote) document.getElementById("mood-quote").value = data.quote;
           }
         }
 
-        await sendData("config.json", { mode: mode });
+        await sendData("config.json", { mode });
       }
 
       function showToast(text) {
         const toast = document.getElementById("status-toast");
-        toast.innerText = text;
+        toast.textContent = text;
         toast.classList.remove("opacity-0");
         toast.classList.add("opacity-100");
         setTimeout(() => {
@@ -331,35 +469,23 @@
       function renderTasks() {
         const list = document.getElementById("todo-list");
         list.innerHTML = "";
-        let openCount = tasks.filter((t) => !t.done).length;
-        document.getElementById("todo-counter").innerText = `${openCount} offen`;
-
+        document.getElementById("todo-counter").textContent = `${tasks.filter(t => !t.done).length} offen`;
         tasks.forEach((task, index) => {
           const item = document.createElement("div");
-          item.className = `flex items-center justify-between p-3 rounded-xl transition ${task.done ? "bg-[#F5F5F5]/60 text-[#364F6B]/40 line-through" : "bg-[#F5F5F5] text-[#364F6B]"}`;
+          item.className = `flex items-center justify-between p-3 rounded-xl ${task.done ? "bg-[#F5F5F5]/60 text-[#364F6B]/40 line-through" : "bg-[#F5F5F5] text-[#364F6B]"}`;
           item.innerHTML = `
             <div class="flex items-center gap-3 cursor-pointer flex-1" onclick="toggleTask(${index})">
-                <div class="w-5 h-5 rounded-md border-2 flex items-center justify-center transition ${task.done ? "bg-[#3FC1C9] border-[#3FC1C9] text-white" : "border-[#364F6B]/30"}">
-                    ${task.done ? "✓" : ""}
-                </div>
-                <span class="text-xs font-medium">${task.text}</span>
+              <div class="w-5 h-5 rounded-md border-2 flex items-center justify-center ${task.done ? "bg-[#3FC1C9] border-[#3FC1C9] text-white" : "border-[#364F6B]/30"}">${task.done ? "✓" : ""}</div>
+              <span class="text-xs font-medium">${task.text}</span>
             </div>
-            <button onclick="deleteTask(${index})" class="text-[#FC5185] hover:opacity-80 px-2 text-xs font-bold">✕</button>
+            <button onclick="deleteTask(${index})" class="text-[#FC5185] px-2 text-xs font-bold">✕</button>
           `;
           list.appendChild(item);
         });
       }
 
-      async function saveTasksToCloud() {
-        await sendData("todo.json", { tasks: tasks });
-      }
-
-      function toggleTask(index) {
-        tasks[index].done = !tasks[index].done;
-        renderTasks();
-        saveTasksToCloud();
-      }
-
+      async function saveTasksToCloud() { await sendData("todo.json", { tasks }); }
+      function toggleTask(i) { tasks[i].done = !tasks[i].done; renderTasks(); saveTasksToCloud(); }
       function addTodo() {
         const input = document.getElementById("new-todo-text");
         if (!input.value.trim()) return;
@@ -368,33 +494,18 @@
         renderTasks();
         saveTasksToCloud();
       }
-
-      function deleteTask(index) {
-        tasks.splice(index, 1);
-        renderTasks();
-        saveTasksToCloud();
-      }
-
+      function deleteTask(i) { tasks.splice(i, 1); renderTasks(); saveTasksToCloud(); }
       async function saveMood() {
-        const rawGridText = document.getElementById("pixel-grid-input").value;
-        const artArray = rawGridText.split("\n");
-        const status = document.getElementById("mood-status").value;
-        const quote = document.getElementById("mood-quote").value;
-
-        await sendData("mood.json", { art: artArray, status, quote });
+        await sendData("mood.json", {
+          art: document.getElementById("pixel-grid-input").value.split("\n"),
+          status: document.getElementById("mood-status").value,
+          quote: document.getElementById("mood-quote").value
+        });
       }
 
-      // Initial beim Start Daten für To-Do im Hintergrund einmal abrufen
-      async function initApp() {
-        loadMotif('heart');
-        const todoData = await fetchDataFromCloud("todo.json");
-        if (todoData && todoData.tasks) {
-          tasks = todoData.tasks;
-          renderTasks();
-        }
-      }
-
-      initApp();
+      setupPanEvents();
+      loadMotif("heart");
+      fetchDataFromCloud("todo.json").then(d => { if (d?.tasks) { tasks = d.tasks; renderTasks(); } });
     </script>
   </body>
 </html>

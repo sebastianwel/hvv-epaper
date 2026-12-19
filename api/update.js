@@ -1,11 +1,12 @@
 export default async function handler(req, res) {
     const owner = 'sebastianwel'; // Dein GitHub Benutzername
     const repo = 'hvv-epaper'; // Dein Repository Name
+    const ALLOWED_FILES = ['config.json', 'mood.json', 'todo.json', 'image.json'];
 
     // GET: Aktuelle Datei von GitHub laden
     if (req.method === 'GET') {
         const { file } = req.query;
-        if (!['config.json', 'mood.json', 'todo.json'].includes(file)) {
+        if (!ALLOWED_FILES.includes(file)) {
             return res.status(400).json({ error: 'Invalid file' });
         }
 
@@ -31,7 +32,7 @@ export default async function handler(req, res) {
     // POST: Datei auf GitHub aktualisieren
     if (req.method === 'POST') {
         const { file, content } = req.body; 
-        if (!['config.json', 'mood.json', 'todo.json'].includes(file)) {
+        if (!ALLOWED_FILES.includes(file)) {
             return res.status(400).json({ error: 'Invalid file' });
         }
 

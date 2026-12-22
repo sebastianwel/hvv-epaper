@@ -42,7 +42,7 @@
         ></div>
       </header>
 
-      <!-- Mode Selector (ohne Mood, dafür Draw) -->
+      <!-- Mode Selector -->
       <section
         class="bg-[#364F6B]/5 p-1.5 rounded-2xl grid grid-cols-4 gap-1 shadow-inner"
       >
@@ -76,7 +76,7 @@
         </button>
       </section>
 
-      <!-- FOTO / GAMEBOY CAM -->
+      <!-- FOTO -->
       <section
         id="section-image"
         class="bg-white rounded-3xl p-5 shadow-xl shadow-[#364F6B]/5 space-y-4 hidden border border-[#364F6B]/5"
@@ -118,7 +118,7 @@
           </label>
         </div>
 
-        <!-- Crop-Bereich im exakten 250:122 Seitenverhältnis -->
+        <!-- Crop-Bereich -->
         <div class="space-y-1">
           <div class="flex justify-between text-[11px] text-[#364F6B]/60 px-1">
             <span>Ausschnitt (ziehen zum Verschieben)</span>
@@ -160,8 +160,9 @@
 
           <div class="grid grid-cols-2 gap-2">
             <select id="dither-algo" onchange="renderDithered()" class="bg-[#F5F5F5] rounded-xl px-3 py-2.5 text-xs font-semibold text-[#364F6B]">
-              <option value="atkinson">Atkinson (GameBoy/Kult)</option>
+              <option value="atkinson">Atkinson (Retro)</option>
               <option value="floyd">Floyd-Steinberg (Foto)</option>
+              <option value="sharp">Scharf (ohne Dithering)</option>
             </select>
             <button
               type="button"
@@ -190,9 +191,26 @@
         >
           Foto auf GitHub & Display senden 🚀
         </button>
+
+        <!-- Bilderarchiv -->
+        <div class="pt-2 space-y-3">
+          <div class="flex items-center justify-between">
+            <h3 class="text-sm font-bold text-[#364F6B]">Meine gespeicherten Bilder</h3>
+            <button type="button" onclick="loadPhotoGallery()" class="text-xs font-semibold text-[#3FC1C9]">Aktualisieren ↻</button>
+          </div>
+          <input id="photo-title" type="text" maxlength="60" placeholder="Bildtitel (optional)"
+            class="w-full bg-[#F5F5F5] rounded-xl px-4 py-3 text-sm text-[#364F6B]" />
+          <button type="button" onclick="savePhotoToGallery()"
+            class="w-full bg-[#3FC1C9] text-[#364F6B] font-bold py-3 rounded-xl text-sm">
+            ♥ Im Archiv speichern
+          </button>
+          <div id="photo-gallery" class="grid grid-cols-2 gap-2">
+            <p class="text-xs text-[#364F6B]/50 col-span-2">Noch keine Bilder geladen.</p>
+          </div>
+        </div>
       </section>
 
-      <!-- DRAW (ersetzt MOOD) -->
+      <!-- DRAW -->
       <section
         id="section-draw"
         class="bg-white rounded-3xl p-5 shadow-xl shadow-[#364F6B]/5 space-y-4 hidden border border-[#364F6B]/5"
@@ -569,7 +587,7 @@
         };
 
         const outImg = previewCtx.createImageData(EP_W, EP_H);
-        const bytesPerRow = Math.ceil(EP_W / 8); // 32 bytes
+        const bytesPerRow = Math.ceil(EP_W / 8);
         const packed = new Uint8Array(bytesPerRow * EP_H);
 
         for (let y = 0; y < EP_H; y++) {
@@ -582,15 +600,19 @@
 
             if (algo === "atkinson") {
               const e = err / 8;
-              addErr(x + 1, y, e, 1); addErr(x + 2, y, e, 1);
-              addErr(x - 1, y + 1, e, 1); addErr(x, y + 1, e, 1); addErr(x + 1, y + 1, e, 1);
+              addErr(x + 1, y, e, 1);
+              addErr(x + 2, y, e, 1);
+              addErr(x - 1, y + 1, e, 1);
+              addErr(x, y + 1, e, 1);
+              addErr(x + 1, y + 1, e, 1);
               addErr(x, y + 2, e, 1);
-            } else {
+            } else if (algo === "floyd") {
               addErr(x + 1, y, err, 7 / 16);
               addErr(x - 1, y + 1, err, 3 / 16);
               addErr(x, y + 1, err, 5 / 16);
               addErr(x + 1, y + 1, err, 1 / 16);
             }
+            // Bei "sharp" wird kein Fehler auf Nachbarpixel verteilt.
 
             if (isBlack) {
               packed[y * bytesPerRow + (x >> 3)] |= (0x80 >> (x & 7));
@@ -604,6 +626,129 @@
 
         previewCtx.putImageData(outImg, 0, 0);
         packedBase64 = canvasTo1BitBase64(previewCtx);
+      }
+
+      async function savePhotoToGallery() {
+        if (!packedBase64) return showToast("Bitte zuerst ein Foto auswählen");
+
+        const titleInput = document.getElementById("photo-title");
+        const title = titleInput.value.trim() || `Foto ${new Date().toLocaleDateString("de-DE")}`;
+        const id = Date.now();
+        const file = `gallery/photo_${id}.json`;
+        const photo = {
+          id,
+          title,
+          created: new Date(id).toISOString(),
+          width: EP_W,
+          height: EP_H,
+          data: packedBase64
+        };
+
+        try {
+          const saveRes = await fetch("/api/update", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ file, content: photo })
+          });
+          if (!saveRes.ok) {
+            const err = await saveRes.json().catch(() => ({}));
+            throw new Error(err.error || "Bild konnte nicht gespeichert werden");
+          }
+
+          const indexRes = await fetch("/api/update?file=gallery/index.json");
+          if (!indexRes.ok) throw new Error("Galerie-Index konnte nicht geladen werden");
+          const gallery = await indexRes.json();
+          if (!Array.isArray(gallery.images)) gallery.images = [];
+          gallery.images.unshift({ id, title, created: photo.created, file });
+
+          const indexSave = await fetch("/api/update", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ file: "gallery/index.json", content: gallery })
+          });
+          if (!indexSave.ok) throw new Error("Bild gespeichert, aber Galerie-Index konnte nicht aktualisiert werden");
+
+          titleInput.value = "";
+          showToast("Bild im Archiv gespeichert ✓");
+          loadPhotoGallery();
+        } catch (error) {
+          showToast("Fehler: " + error.message);
+        }
+      }
+
+      async function loadPhotoGallery() {
+        const container = document.getElementById("photo-gallery");
+        if (!container) return;
+
+        try {
+          const response = await fetch("/api/update?file=gallery/index.json");
+          if (!response.ok) throw new Error("Galerie nicht erreichbar");
+          const gallery = await response.json();
+          container.innerHTML = "";
+
+          if (!Array.isArray(gallery.images) || gallery.images.length === 0) {
+            container.innerHTML = '<p class="text-xs text-[#364F6B]/50 col-span-2">Noch keine Bilder gespeichert.</p>';
+            return;
+          }
+
+          gallery.images.forEach((item) => {
+            const button = document.createElement("button");
+            button.type = "button";
+            button.className = "rounded-xl border border-[#364F6B]/10 bg-[#F5F5F5] p-2 text-left";
+
+            const thumb = document.createElement("canvas");
+            thumb.width = EP_W;
+            thumb.height = EP_H;
+            thumb.className = "w-full rounded-lg bg-white";
+            const label = document.createElement("span");
+            label.className = "mt-1 block text-xs font-semibold text-[#364F6B] truncate";
+            label.textContent = item.title || "Gespeichertes Bild";
+            button.appendChild(thumb);
+            button.appendChild(label);
+            button.addEventListener("click", () => loadPhotoFromGallery(item.file));
+            container.appendChild(button);
+
+            fetch("/api/update?file=" + encodeURIComponent(item.file))
+              .then(r => { if (!r.ok) throw new Error("Bild nicht gefunden"); return r.json(); })
+              .then(photo => drawPackedImage(thumb.getContext("2d"), photo.data))
+              .catch(err => console.warn("Thumbnail konnte nicht geladen werden:", err));
+          });
+        } catch (error) {
+          container.innerHTML = '<p class="text-xs text-red-500 col-span-2">Galerie konnte nicht geladen werden. Bitte API-Konfiguration prüfen.</p>';
+          console.error(error);
+        }
+      }
+
+      function drawPackedImage(ctx, base64) {
+        const binary = atob(base64);
+        const bytesPerRow = Math.ceil(EP_W / 8);
+        if (binary.length < bytesPerRow * EP_H) throw new Error("Ungültige Bilddaten");
+        const image = ctx.createImageData(EP_W, EP_H);
+        for (let y = 0; y < EP_H; y++) {
+          for (let x = 0; x < EP_W; x++) {
+            const byte = binary.charCodeAt(y * bytesPerRow + (x >> 3));
+            const value = (byte & (0x80 >> (x & 7))) ? 0 : 255;
+            const i = (y * EP_W + x) * 4;
+            image.data[i] = value;
+            image.data[i + 1] = value;
+            image.data[i + 2] = value;
+            image.data[i + 3] = 255;
+          }
+        }
+        ctx.putImageData(image, 0, 0);
+      }
+
+      async function loadPhotoFromGallery(file) {
+        try {
+          const response = await fetch("/api/update?file=" + encodeURIComponent(file));
+          if (!response.ok) throw new Error("Bild konnte nicht geladen werden");
+          const photo = await response.json();
+          packedBase64 = photo.data;
+          drawPackedImage(previewCtx, packedBase64);
+          showToast("Archivbild geladen ✓");
+        } catch (error) {
+          showToast("Fehler: " + error.message);
+        }
       }
 
       async function uploadPhoto() {
@@ -647,7 +792,9 @@
           document.getElementById(`section-${m}`).classList.toggle("hidden", m !== mode);
         });
 
-        if (mode === "todo") {
+        if (mode === "image") {
+          loadPhotoGallery();
+        } else if (mode === "todo") {
           const data = await fetchDataFromCloud("todo.json");
           if (data?.tasks) { tasks = data.tasks; renderTasks(); }
         } else if (mode === "draw") {
